@@ -44,3 +44,5 @@ Saved activity and camera summaries sync through Supabase. On the parent or link
 Learning Hub is a separate implementation of the [original FocusFlow project](https://github.com/divyanshu-dev02/FocusFlow). It uses the existing FocusFlow Supabase project with separate `hub_` tables and migrations. The original app and its data remain in place.
 
 The Vercel project for this repository is `focusflow-learning-hub`. Its Vite build uses the Supabase URL and publishable key configured in Vercel for each environment. The production and preview builds should use only the Supabase publishable credential.
+
+The presentation report keeps correct answers, attempts and completion separate from camera estimates. Limited tracking is labeled explicitly. The demo's 60% usable-gaze coverage threshold is provisional. Task-area fixation, age-specific matched game/puzzle blocks, adult context logging, and test–retest progress comparisons still require protocol design and validation.

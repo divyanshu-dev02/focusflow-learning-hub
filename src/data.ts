@@ -6,7 +6,7 @@ export type Role = AdultRole | "child";
 export type Activity = keyof typeof activities;
 export type Assignment = { id: string; activity: Activity; completed?: boolean; started?: boolean };
 export type Learner = { id: string; alias: string; camera_allowed: boolean };
-export type SessionRow = { id: string; activity: Activity; duration_seconds: number; completed: boolean; created_at: string; camera?: CameraSummary };
+export type SessionRow = { id: string; activity: Activity; duration_seconds: number; completed: boolean; created_at: string; correct_answers?: number | null; answer_attempts?: number | null; camera?: CameraSummary };
 export type Codes = { child_code: string; educator_code: string };
 export type Dashboard = { learners: Learner[]; assignments: Assignment[]; sessions: SessionRow[]; codes?: Codes; shares: string[] };
 
@@ -59,13 +59,14 @@ export async function dashboard(learnerId: string, demo: boolean): Promise<Dashb
   if (!selected) return { learners, assignments: [], sessions: [], shares: [] };
   const [assignmentsResult, sessionsResult, keysResult, sharesResult] = await Promise.all([
     db.from("hub_assignments").select("id, activity, started_at, completed_at").eq("learner_id", selected.id).is("superseded_at", null).order("created_at", { ascending: false }),
-    db.from("hub_sessions").select("id, duration_seconds, completed, created_at, hub_camera_summaries(*), hub_assignments!inner(activity, learner_id)")
+    db.from("hub_sessions").select("id, duration_seconds, completed, created_at, correct_answers, answer_attempts, hub_camera_summaries(*), hub_assignments!inner(activity, learner_id)")
       .eq("hub_assignments.learner_id", selected.id).order("created_at", { ascending: false }).limit(200),
     db.rpc("hub_get_keys", { learner: selected.id }),
     db.from("hub_shares").select("educator_id").eq("learner_id", selected.id),
   ]);
   const sessions = (unwrap(sessionsResult) ?? []).map((row) => ({
     id: row.id, duration_seconds: row.duration_seconds, completed: row.completed, created_at: row.created_at,
+    correct_answers: row.correct_answers, answer_attempts: row.answer_attempts,
     activity: (row.hub_assignments as unknown as { activity: Activity }).activity,
     camera: (row.hub_camera_summaries as unknown as CameraSummary | null) ?? undefined,
   })) as SessionRow[];
@@ -115,7 +116,7 @@ export async function startAssignment(code: string, assignment: Assignment, demo
   localStorage.setItem(cache, JSON.stringify(data));
 }
 
-export async function savePlay(code: string, assignment: Assignment, id: string, seconds: number, finished: boolean, demo: boolean, camera?: CameraSummary) {
+export async function savePlay(code: string, assignment: Assignment, id: string, seconds: number, finished: boolean, demo: boolean, correct: number, attempts: number, camera?: CameraSummary) {
   if (demo) {
     const data = demoData();
     const saved = data.sessions.find((row) => row.id === id);
@@ -124,14 +125,12 @@ export async function savePlay(code: string, assignment: Assignment, id: string,
     if (!current || current.completed) throw new Error("This assignment is no longer open.");
     current.started = true;
     current.completed = finished;
-    data.sessions.unshift({ id, activity: assignment.activity, duration_seconds: seconds, completed: finished, created_at: new Date().toISOString(), camera });
+    data.sessions.unshift({ id, activity: assignment.activity, duration_seconds: seconds, completed: finished, created_at: new Date().toISOString(), correct_answers: correct, answer_attempts: attempts, camera });
     localStorage.setItem(cache, JSON.stringify(data));
     return Boolean(camera);
   }
   const play = { access_code: code, assignment: assignment.id, play_id: id, seconds, finished };
-  if (camera) return Boolean(await rpc("hub_record_measured_play", { ...play, metrics: camera }));
-  await rpc("hub_record_play", play);
-  return false;
+  return Boolean(await rpc("hub_save_activity", { ...play, correct, attempts, metrics: camera ?? null }));
 }
 
 export async function cameraConsent(code: string, demo: boolean): Promise<boolean> {

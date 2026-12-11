@@ -119,6 +119,7 @@ const roundsFor: Record<Activity, Round[]> = {
 };
 function Game({ assignment, user, back }: { assignment: Assignment; user: Identity; back: (notice?: string) => void }) {
   const [round, setRound] = useState(0);
+  const [attempts, setAttempts] = useState(0);
   const [feedback, setFeedback] = useState("");
   const [paused, setPaused] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -146,7 +147,7 @@ function Game({ assignment, user, back }: { assignment: Assignment; user: Identi
     const camera = measurements.summary();
     try {
       const seconds = Math.min(7200, Math.round((play.elapsed + (play.end ? 0 : Date.now() - play.start)) / 1000));
-      const saved = await savePlay(user.code ?? "", assignment, play.id, seconds, complete, user.demo, camera);
+      const saved = await savePlay(user.code ?? "", assignment, play.id, seconds, complete, user.demo, round, attempts, camera);
       back(saved ? "Activity and camera summary saved." : cameraOpened ? "Activity saved. No camera summary was shared." : undefined);
     } catch (error) { setFeedback(errorMessage(error)); }
     finally { setBusy(false); }
@@ -162,6 +163,7 @@ function Game({ assignment, user, back }: { assignment: Assignment; user: Identi
     </div>}
     <h3>{complete ? "You did it!" : paused ? "Take your time" : rounds[round].label}</h3>
     {!complete && !paused && <div className="choices">{order.map((name) => { const Icon = choiceIcons[name]; return <button key={name} onClick={() => {
+      setAttempts((count) => Math.min(10000, count + 1));
       if (rounds[round].answer !== name) { setFeedback(rail ? "Try another picture." : "Try another shape."); return; }
       setFeedback(""); setRound(round + 1);
       if (round + 1 === rounds.length) { play.elapsed += Date.now() - play.start; play.end = Date.now(); stopCamera(); }
@@ -169,6 +171,7 @@ function Game({ assignment, user, back }: { assignment: Assignment; user: Identi
     <Notice>{feedback}</Notice>
     {cameraAllowed && <section className="game-camera" aria-label="Optional camera">
       <h3>Camera check-in</h3>
+      <p>Check the lighting and keep one face in view. Take a break or end the activity any time.</p>
       <p>{user.demo ? "The demo keeps summaries in this browser." : "The camera measures on this device. Saving the activity shares a summary with your parent and linked educators."}</p>
       {!complete && !paused && <button type="button" className="quiet" disabled={busy} onClick={() => {
         setCameraOpened(true); setCameraEnabled(!cameraEnabled);
@@ -193,8 +196,8 @@ function Report({ rows, alias }: { rows: Dashboard["sessions"]; alias: string })
   const visit = (date: string) => new Date(date).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   const selected = data.selected.filter((row) => !activeDay || visit(row.created_at) === activeDay);
   function download() {
-    const csv = ["Date,Activity,Duration seconds,Outcome,Camera method,Sampled ms,Face tracked ms,Usable gaze ms,Gaze toward screen ms,Fixation ms,Fixation count,Mean yaw degrees,Mean pitch degrees,Mean roll degrees,Mean eye aspect ratio,Blink count,Mean blink ms,Direction from mean pose",
-      ...selected.map((row) => [row.created_at, activities[row.activity].name, row.duration_seconds, row.completed ? "Completed" : "Ended early", ...cameraExport(row.camera)].join(","))].join("\n");
+    const csv = ["Date,Activity,Duration seconds,Outcome,Correct answers,Answer attempts,Camera method,Sampled ms,Face tracked ms,Usable gaze ms,Gaze toward screen ms,Fixation ms,Fixation count,Mean yaw degrees,Mean pitch degrees,Mean roll degrees,Mean eye aspect ratio,Blink count,Mean blink ms,Direction from mean pose",
+      ...selected.map((row) => [row.created_at, activities[row.activity].name, row.duration_seconds, row.completed ? "Completed" : "Ended early", row.correct_answers ?? "", row.answer_attempts ?? "", ...cameraExport(row.camera)].join(","))].join("\n");
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a"); link.href = url; link.download = "focusflow-session-report.csv"; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -205,7 +208,7 @@ function Report({ rows, alias }: { rows: Dashboard["sessions"]; alias: string })
     </div></div>
     <div className="stats"><div className="card"><Pulse/><small>Sessions</small><strong>{data.selected.length}</strong></div><div className="card"><Star/><small>Completed</small><strong>{data.completed}</strong></div><div className="card"><Compass/><small>Learning time</small><strong>{Math.floor(data.seconds / 60)}m {data.seconds % 60}s</strong></div></div>
     <div className="card chart"><h3>Sessions by day</h3>{data.days.length ? data.days.map(([date, count]) => <button key={date} type="button" aria-pressed={date === activeDay} onClick={() => setActiveDay(date === activeDay ? "" : date)}><span>{date}</span><meter min={0} max={Math.max(...data.days.map((entry) => entry[1]))} value={count}/><strong>{count}</strong></button>) : <p>No saved sessions in this period.</p>}</div>
-    <div className="card records"><h3>{activeDay || "Session details"}</h3>{selected.length ? <div className="table-wrap"><table><thead><tr><th>Date</th><th>Activity</th><th>Duration</th><th>Outcome</th></tr></thead><tbody>{selected.map((row) => <tr key={row.id}><td>{visit(row.created_at)}</td><td>{activities[row.activity].name}</td><td>{row.duration_seconds}s</td><td>{row.completed ? "Completed" : "Ended early"}</td></tr>)}</tbody></table></div> : <p>Saved plays will appear here.</p>}</div>
+    <div className="card records"><h3>{activeDay || "Session details"}</h3>{selected.length ? <div className="table-wrap"><table><thead><tr><th>Date</th><th>Activity</th><th>Duration</th><th>Outcome</th><th>Correct / attempts</th></tr></thead><tbody>{selected.map((row) => <tr key={row.id}><td>{visit(row.created_at)}</td><td>{activities[row.activity].name}</td><td>{row.duration_seconds}s</td><td>{row.completed ? "Completed" : "Ended early"}</td><td>{row.correct_answers == null ? "—" : `${row.correct_answers} / ${row.answer_attempts}`}</td></tr>)}</tbody></table></div> : <p>Saved plays will appear here.</p>}</div>
     <CameraReport rows={selected}/>
     <p className="muted">Descriptive activity data · Up to 200 recent sessions.</p>
   </section>;
