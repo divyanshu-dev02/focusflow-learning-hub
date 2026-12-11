@@ -1,0 +1,109 @@
+{
+  "method": "leave_one_participant_out",
+  "input": "human_annotated_gaze_only",
+  "participants": 38,
+  "windows": 2204,
+  "class_support": {
+    "0": 341,
+    "1": 620,
+    "2": 1243
+  },
+  "features": [
+    "gaze_fraction",
+    "transition_fraction",
+    "first_half_fraction",
+    "second_half_fraction",
+    "longest_on_fraction",
+    "longest_off_fraction",
+    "previous_gaze_fraction",
+    "has_previous_window"
+  ],
+  "majority": {
+    "balanced_accuracy": 0.3333,
+    "macro_f1": 0.2404,
+    "confusion_matrix": [
+      [
+        0,
+        0,
+        341
+      ],
+      [
+        0,
+        0,
+        620
+      ],
+      [
+        0,
+        0,
+        1243
+      ]
+    ]
+  },
+  "gaze_ratio_bins": {
+    "balanced_accuracy": 0.3406,
+    "macro_f1": 0.2715,
+    "confusion_matrix": [
+      [
+        17,
+        16,
+        308
+      ],
+      [
+        31,
+        5,
+        584
+      ],
+      [
+        34,
+        11,
+        1198
+      ]
+    ]
+  },
+  "models": {
+    "balanced_logistic": {
+      "balanced_accuracy": 0.4621,
+      "macro_f1": 0.4382,
+      "confusion_matrix": [
+        [
+          141,
+          31,
+          169
+        ],
+        [
+          109,
+          78,
+          433
+        ],
+        [
+          133,
+          57,
+          1053
+        ]
+      ],
+      "accuracy": 0.5771
+    },
+    "balanced_random_forest": {
+      "balanced_accuracy": 0.4477,
+      "macro_f1": 0.392,
+      "confusion_matrix": [
+        [
+          160,
+          16,
+          165
+        ],
+        [
+          123,
+          23,
+          474
+        ],
+        [
+          183,
+          20,
+          1040
+        ]
+      ],
+      "accuracy": 0.5549
+    }
+  }
+}
